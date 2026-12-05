@@ -1,520 +1,562 @@
 name: Build Connect-4 P2P Node APK
-​on:
-push:
-branches: [ main, master ]
-pull_request:
-branches: [ main, master ]
-workflow_dispatch:
-​jobs:
-build:
-runs-on: ubuntu-latest
-​steps:
-- name: Checkout Repository
-uses: actions/checkout@v4
-​- name: Set up JDK 17
-uses: actions/setup-java@v4
-with:
-distribution: 'temurin'
-java-version: '17'
-​- name: Setup Android SDK
-uses: android-actions/setup-android@v3
-​- name: Create Android Project Structure
-run: |
-mkdir -p app/src/main/java/com/connect4/p2p/node
-mkdir -p app/src/main/assets
-mkdir -p app/src/main/res/values
-​# 1. AndroidManifest.xml
-cat << 'EOF' > app/src/main/AndroidManifest.xml
-<?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-package="com.connect4.p2p.node">
-​<uses-permission android:name="android.permission.INTERNET" />
-<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-<uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-​<application
-android:allowBackup="true"
-android:icon="@mipmap/ic_launcher"
-android:label="Connect4 P2P Node"
-android:roundIcon="@mipmap/ic_launcher_round"
-android:supportsRtl="true"
-android:theme="@style/Theme.AppCompat.Light.NoActionBar">
-<activity
-android:name=".MainActivity"
-android:exported="true"
-android:screenOrientation="portrait">
-<intent-filter>
-<action android:name="android.intent.action.MAIN" />
-<category android:name="android.intent.category.LAUNCHER" />
-</intent-filter>
-</activity>
-</application>
-</manifest>
-EOF
-​# 2. build.gradle (Module: app)
-cat << 'EOF' > app/build.gradle
-plugins {
-id 'com.android.application'
-}
-​android {
-namespace 'com.connect4.p2p.node'
-compileSdk 34
-​defaultConfig {
-applicationId "com.connect4.p2p.node"
-minSdk 24
-targetSdk 34
-versionCode 1
-versionName "1.0"
-testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-}
-​buildTypes {
-release {
-minifyEnabled false
-proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-}
-}
-compileOptions {
-sourceCompatibility JavaVersion.VERSION_17
-targetCompatibility JavaVersion.VERSION_17
-}
-}
-​dependencies {
-implementation 'androidx.appcompat:appcompat:1.6.1'
-implementation 'com.google.android.material:material:1.9.0'
-implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
-// NanoHTTPD for embedded local web server (serves PWA to PC/iOS)
-implementation 'org.nanohttpd:nanohttpd:2.3.1'
-}
-EOF
-​# 3. Project-level build.gradle
-cat << 'EOF' > build.gradle
-plugins {
-id 'com.android.application' version '8.2.0' apply false
-}
-task clean(type: Delete) {
-delete rootProject.buildDir
-}
-EOF
-​# 4. settings.gradle
-cat << 'EOF' > settings.gradle
-pluginManagement {
-repositories {
-google()
-mavenCentral()
-gradlePluginPortal()
-}
-}
-dependencyResolutionManagement {
-repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-repositories {
-google()
-mavenCentral()
-}
-}
-rootProject.name = "Connect4P2PNode"
-include ':app'
-EOF
-​# 5. gradle.properties
-cat << 'EOF' > gradle.properties
-android.useAndroidX=true
-android.enableJetifier=true
-org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-EOF
-​# 6. Colors & Strings
-cat << 'EOF' > app/src/main/res/values/strings.xml
-<resources>
-<string name="app_name">Connect4 P2P Node</string>
-</resources>
-EOF
-​# 7. Embedded HTML5/JS PWA client in Assets (for PC/iOS cross-platform access)
-cat << 'EOF' > app/src/main/assets/index.html
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Connect 4 P2P Node</title>
-<style>
-body { background: #0f172a; color: #f8fafc; font-family: system-ui, sans-serif; text-align: center; margin: 0; padding: 20px; }
-h1 { color: #38bdf8; margin-bottom: 5px; }
-#board { display: inline-grid; grid-template-columns: repeat(7, 50px); grid-gap: 8px; background: #1e3a8a; padding: 12px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); margin-top: 20px; }
-.cell { width: 50px; height: 50px; background: #0f172a; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s; }
-.cell div { width: 42px; height: 42px; border-radius: 50%; }
-.empty { background: #0f172a; }
-.yellow { background: #eab308; box-shadow: inset 0 3px 6px rgba(0,0,0,0.3); }
-.red { background: #ef4444; box-shadow: inset 0 3px 6px rgba(0,0,0,0.3); }
-#status { font-size: 1.2rem; margin: 15px 0; font-weight: bold; }
-button { background: #0284c7; color: white; border: none; padding: 10px 20px; font-size: 1rem; border-radius: 8px; cursor: pointer; }
-button:hover { background: #0369a1; }
-</style>
-</head>
-<body>
-<h1>Connect 4 Intranet P2P</h1>
-<div id="status">Turn: Player Yellow</div>
-<div id="board"></div>
 
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
 
-<button onclick="resetGame()">Reset Game</button>
-<script>
-const ROWS = 6, COLS = 7;
-let board = Array(ROWS).fill(0).(() => Array(COLS).fill(0));
-let currentPlayer = 1; // 1: Yellow, 2: Red
-let gameOver = false;
-​function render() {
-const b = document.getElementById('board');
-b.innerHTML = '';
-for(let r=0; r<ROWS; r++) {
-for(let c=0; c<COLS; c++) {
-const cell = document.createElement('div');
-cell.className = 'cell';
-const disc = document.createElement('div');
-if(board[r][c] === 1) disc.className = 'yellow';
-else if(board[r][c] === 2) disc.className = 'red';
-else disc.className = 'empty';
-cell.appendChild(disc);
-cell.onclick = () => makeMove(c);
-b.appendChild(cell);
-}
-}
-}
-​function makeMove(col) {
-if(gameOver) return;
-for(let r = ROWS - 1; r >= 0; r--) {
-if(board[r][col] === 0) {
-board[r][col] = currentPlayer;
-if(checkWin(r, col)) {
-document.getElementById('status').innerText = Player ${currentPlayer === 1 ? 'Yellow' : 'Red'} Wins!;
-gameOver = true;
-} else {
-currentPlayer = currentPlayer === 1 ? 2 : 1;
-document.getElementById('status').innerText = Turn: Player ${currentPlayer === 1 ? 'Yellow' : 'Red'};
-}
-render();
-break;
-}
-}
-}
-​function checkWin(r, c) {
-const p = board[r][c];
-const dirs = [[0,1], [1,0], [1,1], [1,-1]];
-for(let [dr, dc] of dirs) {
-let count = 1;
-for(let i=1; i<4; i++) {
-let nr = r + dri, nc = c + dci;
-if(nr>=0 && nr<ROWS && nc>=0 && nc<COLS && board[nr][nc]===p) count++; else break;
-}
-for(let i=1; i<4; i++) {
-let nr = r - dri, nc = c - dci;
-if(nr>=0 && nr<ROWS && nc>=0 && nc<COLS && board[nr][nc]===p) count++; else break;
-}
-if(count >= 4) return true;
-}
-return false;
-}
-​function resetGame() {
-board = Array(ROWS).fill(0).(() => Array(COLS).fill(0));
-currentPlayer = 1;
-gameOver = false;
-document.getElementById('status').innerText = "Turn: Player Yellow";
-render();
-}
-render();
-</script>
-</body>
-</html>
-EOF
-​# 8. MainActivity.java (Core App, AI Engine, Embedded Web Server, & P2P Node Logic)
-cat << 'EOF' > app/src/main/java/com/connect4/p2p/node/MainActivity.java
-package com.connect4.p2p.node;
-​import android.graphics.Color;
-import android.os.Bundle;
-import android.view.Gravity;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.GridLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import android.widget.Toast;
-​import androidx.appcompat.app.AppCompatActivity;
-​import fi.iki.elonen.NanoHTTPD;
-​import java.io.IOException;
-import java.util.Random;
-​public class MainActivity extends AppCompatActivity {
-​private static final int ROWS = 6;
-private static final int COLS = 7;
-private int[][] board = new int[ROWS][COLS];
-private int currentPlayer = 1; // 1: Yellow, 2: Red / Bot
-private boolean isGameOver = false;
-private int gameMode = 0; // 0: Pass & Play, 1: vs AI, 2: Intranet Node Host
-private int aiDifficulty = 1; // 1: Easy, 2: Normal, 3: World Class
-​private TextView statusText;
-private GridLayout gridLayout;
-private LocalWebServer webServer;
-​@Override
-protected void onCreate(Bundle savedInstanceState) {
-super.onCreate(savedInstanceState);
-​// Programmatic UI Layout (No fragile XML required)
-LinearLayout rootLayout = new LinearLayout(this);
-rootLayout.setOrientation(LinearLayout.VERTICAL);
-rootLayout.setBackgroundColor(Color.parseColor("#0F172A"));
-rootLayout.setGravity(Gravity.CENTER_HORIZONTAL);
-rootLayout.setPadding(32, 32, 32, 32);
-​TextView title = new TextView(this);
-title.setText("Connect 4 Decentralized P2P");
-title.setTextColor(Color.parseColor("#38BDF8"));
-title.setTextSize(22);
-title.setGravity(Gravity.CENTER);
-title.setPadding(0, 20, 0, 20);
-rootLayout.addView(title);
-​statusText = new TextView(this);
-statusText.setText("Select Mode to Start");
-statusText.setTextColor(Color.WHITE);
-statusText.setTextSize(16);
-statusText.setGravity(Gravity.CENTER);
-statusText.setPadding(0, 10, 0, 20);
-rootLayout.addView(statusText);
-​// Mode Selector Buttons
-LinearLayout btnRow1 = new LinearLayout(this);
-btnRow1.setOrientation(LinearLayout.HORIZONTAL);
-btnRow1.setGravity(Gravity.CENTER);
-​Button btnPvP = new Button(this);
-btnPvP.setText("Pass & Play");
-btnPvP.setOnClickListener(v -> startPassAndPlay());
-btnRow1.addView(btnPvP);
-​Button btnAI = new Button(this);
-btnAI.setText("vs AI (Normal)");
-btnAI.setOnClickListener(v -> startVsAI(2));
-btnRow1.addView(btnAI);
-rootLayout.addView(btnRow1);
-​// Intranet P2P Host Button
-Button btnHost = new Button(this);
-btnHost.setText("Host P2P Intranet Node (PC/iOS)");
-btnHost.setOnClickListener(v -> startIntranetHost());
-rootLayout.addView(btnHost);
-​// Game Board Grid
-gridLayout = new GridLayout(this);
-gridLayout.setRowCount(ROWS);
-gridLayout.setColumnCount(COLS);
-gridLayout.setBackgroundColor(Color.parseColor("#1E3A8A"));
-gridLayout.setPadding(12, 12, 12, 12);
-​LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(
-ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-gridParams.setMargins(0, 30, 0, 30);
-gridLayout.setLayoutParams(gridParams);
-​createBoardUI();
-rootLayout.addView(gridLayout);
-​// Reset Button
-Button btnReset = new Button(this);
-btnReset.setText("Reset Board");
-btnReset.setOnClickListener(v -> resetBoard());
-rootLayout.addView(btnReset);
-​setContentView(rootLayout);
-startWebServer();
-}
-​private void createBoardUI() {
-gridLayout.removeAllViews();
-for (int r = 0; r < ROWS; r++) {
-for (int c = 0; c < COLS; c++) {
-final int col = c;
-TextView cell = new TextView(this);
-cell.setWidth(120);
-cell.setHeight(120);
-cell.setGravity(Gravity.CENTER);
-cell.setTextSize(24);
-cell.setBackgroundResource(android.R.drawable.dialog_holo_dark_frame);
-cell.setOnClickListener(v -> handlePlayerMove(col));
-​GridLayout.LayoutParams params = new GridLayout.LayoutParams();
-params.width = 110;
-params.height = 110;
-params.setMargins(6, 6, 6, 6);
-cell.setLayoutParams(params);
-​updateCellUI(cell, 0);
-gridLayout.addView(cell);
-}
-}
-}
-​private void updateCellUI(TextView cell, int player) {
-if (player == 1) {
-cell.setText("🟡");
-} else if (player == 2) {
-cell.setText("🔴");
-} else {
-cell.setText("⚪");
-}
-}
-​private void startPassAndPlay() {
-gameMode = 0;
-resetBoard();
-Toast.makeText(this, "Pass & Play Mode Started", Toast.LENGTH_SHORT).show();
-}
-​private void startVsAI(int diff) {
-gameMode = 1;
-aiDifficulty = diff;
-resetBoard();
-Toast.makeText(this, "vs AI Mode Started (Level " + diff + ")", Toast.LENGTH_SHORT).show();
-}
-​private void startIntranetHost() {
-gameMode = 2;
-statusText.setText("Node Host Active! PC/iOS open http://<IP>:8080");
-Toast.makeText(this, "Embedded P2P Server Running on Port 8080", Toast.LENGTH_LONG).show();
-}
-​private void handlePlayerMove(int col) {
-if (isGameOver) return;
-​boolean moved = dropDisc(col, currentPlayer);
-if (!moved) return;
-​if (checkWin(currentPlayer)) {
-statusText.setText("Player " + (currentPlayer == 1 ? "Yellow 🟡" : "Red 🔴") + " Wins!");
-isGameOver = true;
-refreshBoardUI();
-return;
-}
-​// Switch turn
-currentPlayer = (currentPlayer == 1) ? 2 : 1;
-statusText.setText("Turn: Player " + (currentPlayer == 1 ? "Yellow 🟡" : "Red 🔴"));
-refreshBoardUI();
-​// If vs AI and it's AI turn
-if (gameMode == 1 && currentPlayer == 2 && !isGameOver) {
-statusText.setText("AI Thinking...");
-gridLayout.postDelayed(this::makeAIMove, 500);
-}
-}
-​private boolean dropDisc(int col, int player) {
-for (int r = ROWS - 1; r >= 0; r--) {
-if (board[r][col] == 0) {
-board[r][col] = player;
-return true;
-}
-}
-return false;
-}
-​private void makeAIMove() {
-if (isGameOver) return;
-int bestCol = getBestAIColumn();
-if (bestCol != -1) {
-dropDisc(bestCol, 2);
-if (checkWin(2)) {
-statusText.setText("AI (Red 🔴) Wins!");
-isGameOver = true;
-} else {
-currentPlayer = 1;
-statusText.setText("Turn: Player Yellow 🟡");
-}
-refreshBoardUI();
-}
-}
-​private int getBestAIColumn() {
-// Minimax / Heuristic AI Decision Engine
-if (aiDifficulty == 1) {
-// Easy: Random valid column
-Random rand = new Random();
-for (int i = 0; i < 50; i++) {
-int c = rand.nextInt(COLS);
-if (board[0][c] == 0) return c;
-}
-}
-// Normal & World Class: Center preference + block opponent wins
-for (int c = 0; c < COLS; c++) {
-if (board[0][c] == 0) {
-// Check if AI can win
-if (simulateWin(c, 2)) return c;
-// Check if needs to block player win
-if (simulateWin(c, 1)) return c;
-}
-}
-// Fallback to center column preference
-int[] preference = {3, 2, 4, 1, 5, 0, 6};
-for (int c : preference) {
-if (board[0][c] == 0) return c;
-}
-return 0;
-}
-​private boolean simulateWin(int col, int player) {
-int targetRow = -1;
-for (int r = ROWS - 1; r >= 0; r--) {
-if (board[r][col] == 0) {
-targetRow = r;
-break;
-}
-}
-if (targetRow == -1) return false;
-board[targetRow][col] = player;
-boolean won = checkWin(player);
-board[targetRow][col] = 0;
-return won;
-}
-​private boolean checkWin(int player) {
-// Horizontal, Vertical, Diagonal checks
-for (int r = 0; r < ROWS; r++) {
-for (int c = 0; c < COLS; c++) {
-if (board[r][c] == player) {
-if (c + 3 < COLS && board[r][c+1] == player && board[r][c+2] == player && board[r][c+3] == player) return true;
-if (r + 3 < ROWS && board[r+1][c] == player && board[r+2][c] == player && board[r+3][c] == player) return true;
-if (r + 3 < ROWS && c + 3 < COLS && board[r+1][c+1] == player && board[r+2][c+2] == player && board[r+3][c+3] == player) return true;
-if (r + 3 < ROWS && c - 3 >= 0 && board[r+1][c-1] == player && board[r+2][c-2] == player && board[r+3][c-3] == player) return true;
-}
-}
-}
-return false;
-}
-​private void refreshBoardUI() {
-int index = 0;
-for (int r = 0; r < ROWS; r++) {
-for (int c = 0; c < COLS; c++) {
-TextView cell = (TextView) gridLayout.getChildAt(index++);
-updateCellUI(cell, board[r][c]);
-}
-}
-}
-​private void resetBoard() {
-for (int r = 0; r < ROWS; r++) {
-for (int c = 0; c < COLS; c++) {
-board[r][c] = 0;
-}
-}
-isGameOver = false;
-currentPlayer = 1;
-statusText.setText("Turn: Player Yellow 🟡");
-refreshBoardUI();
-}
-​private void startWebServer() {
-try {
-webServer = new LocalWebServer(8080);
-webServer.start();
-} catch (IOException e) {
-e.printStackTrace();
-}
-}
-​@Override
-protected void onDestroy() {
-super.onDestroy();
-if (webServer != null) {
-webServer.stop();
-}
-}
-​// Embedded HTTP NanoHTTPD Server to serve index.html PWA to PC/iOS over LAN
-private class LocalWebServer extends NanoHTTPD {
-public LocalWebServer(int port) {
-super(port);
-}
-​@Override
-public Response serve(IHTTPSession session) {
-try {
-String html = new String(getAssets().open("index.html").readAllBytes());
-return newFixedLengthResponse(Response.Status.OK, "text/html", html);
-} catch (IOException e) {
-return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "404 Not Found");
-}
-}
-}
-}
-EOF
-​# 9. Gradle Wrapper Setup
-gradle wrapper --gradle-version 8.4
-​- name: Build APK with Gradle
-run: ./gradlew assembleDebug
-​- name: Upload APK Artifact
-uses: actions/upload-artifact@v4
-with:
-name: app-debug
-path: app/build/outputs/apk/debug/app-debug.apk
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Create Android Project Structure
+        run: |
+          mkdir -p app/src/main/java/com/connect4/p2p/node
+          mkdir -p app/src/main/assets
+          mkdir -p app/src/main/res/values
+
+          # 1. AndroidManifest.xml
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              package="com.connect4.p2p.node">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+              <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:label="Connect4 P2P Node"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:screenOrientation="portrait">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          # 2. build.gradle (Module: app)
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.connect4.p2p.node'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "com.connect4.p2p.node"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+                  testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.appcompat:appcompat:1.6.1'
+              implementation 'com.google.android.material:material:1.9.0'
+              implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+              implementation 'org.nanohttpd:nanohttpd:2.3.1'
+          }
+          EOF
+
+          # 3. Project-level build.gradle
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.2.0' apply false
+          }
+          task clean(type: Delete) {
+              delete rootProject.buildDir
+          }
+          EOF
+
+          # 4. settings.gradle
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "Connect4P2PNode"
+          include ':app'
+          EOF
+
+          # 5. gradle.properties
+          cat << 'EOF' > gradle.properties
+          android.useAndroidX=true
+          android.enableJetifier=true
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          EOF
+
+          # 6. Strings.xml
+          cat << 'EOF' > app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">Connect4 P2P Node</string>
+          </resources>
+          EOF
+
+          # 7. Embedded PWA Client in Assets
+          cat << 'EOF' > app/src/main/assets/index.html
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>Connect 4 P2P Node</title>
+          <style>
+          body { background: #0f172a; color: #f8fafc; font-family: system-ui, sans-serif; text-align: center; margin: 0; padding: 20px; }
+          h1 { color: #38bdf8; margin-bottom: 5px; }
+          #board { display: inline-grid; grid-template-columns: repeat(7, 50px); grid-gap: 8px; background: #1e3a8a; padding: 12px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); margin-top: 20px; }
+          .cell { width: 50px; height: 50px; background: #0f172a; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+          .cell div { width: 42px; height: 42px; border-radius: 50%; }
+          .empty { background: #0f172a; }
+          .yellow { background: #eab308; box-shadow: inset 0 3px 6px rgba(0,0,0,0.3); }
+          .red { background: #ef4444; box-shadow: inset 0 3px 6px rgba(0,0,0,0.3); }
+          #status { font-size: 1.2rem; margin: 15px 0; font-weight: bold; }
+          button { background: #0284c7; color: white; border: none; padding: 10px 20px; font-size: 1rem; border-radius: 8px; cursor: pointer; margin-top: 15px;}
+          button:hover { background: #0369a1; }
+          </style>
+          </head>
+          <body>
+          <h1>Connect 4 Intranet P2P</h1>
+          <div id="status">Turn: Player Yellow</div>
+          <div id="board"></div>
+          <button onclick="resetGame()">Reset Game</button>
+          <script>
+          const ROWS = 6, COLS = 7;
+          let board = Array(ROWS).fill(0).map(() => Array(COLS).fill(0));
+          let currentPlayer = 1;
+          let gameOver = false;
+          function render() {
+              const b = document.getElementById('board');
+              b.innerHTML = '';
+              for(let r=0; r<ROWS; r++) {
+                  for(let c=0; c<COLS; c++) {
+                      const cell = document.createElement('div');
+                      cell.className = 'cell';
+                      const disc = document.createElement('div');
+                      if(board[r][c] === 1) disc.className = 'yellow';
+                      else if(board[r][c] === 2) disc.className = 'red';
+                      else disc.className = 'empty';
+                      cell.appendChild(disc);
+                      cell.onclick = () => makeMove(c);
+                      b.appendChild(cell);
+                  }
+              }
+          }
+          function makeMove(col) {
+              if(gameOver) return;
+              for(let r = ROWS - 1; r >= 0; r--) {
+                  if(board[r][col] === 0) {
+                      board[r][col] = currentPlayer;
+                      if(checkWin(r, col)) {
+                          document.getElementById('status').innerText = 'Player ' + (currentPlayer === 1 ? 'Yellow' : 'Red') + ' Wins!';
+                          gameOver = true;
+                      } else {
+                          currentPlayer = currentPlayer === 1 ? 2 : 1;
+                          document.getElementById('status').innerText = 'Turn: Player ' + (currentPlayer === 1 ? 'Yellow' : 'Red');
+                      }
+                      render();
+                      break;
+                  }
+              }
+          }
+          function checkWin(r, c) {
+              const p = board[r][c];
+              const dirs = [[0,1], [1,0], [1,1], [1,-1]];
+              for(let [dr, dc] of dirs) {
+                  let count = 1;
+                  for(let i=1; i<4; i++) {
+                      let nr = r + dr*i, nc = c + dc*i;
+                      if(nr>=0 && nr<ROWS && nc>=0 && nc<COLS && board[nr][nc]===p) count++; else break;
+                  }
+                  for(let i=1; i<4; i++) {
+                      let nr = r - dr*i, nc = c - dc*i;
+                      if(nr>=0 && nr<ROWS && nc>=0 && nc<COLS && board[nr][nc]===p) count++; else break;
+                  }
+                  if(count >= 4) return true;
+              }
+              return false;
+          }
+          function resetGame() {
+              board = Array(ROWS).fill(0).map(() => Array(COLS).fill(0));
+              currentPlayer = 1;
+              gameOver = false;
+              document.getElementById('status').innerText = "Turn: Player Yellow";
+              render();
+          }
+          render();
+          </script>
+          </body>
+          </html>
+          EOF
+
+          # 8. MainActivity.java
+          cat << 'EOF' > app/src/main/java/com/connect4/p2p/node/MainActivity.java
+          package com.connect4.p2p.node;
+
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.view.Gravity;
+          import android.view.ViewGroup;
+          import android.widget.Button;
+          import android.widget.GridLayout;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import android.widget.Toast;
+
+          import androidx.appcompat.app.AppCompatActivity;
+
+          import fi.iki.elonen.NanoHTTPD;
+
+          import java.io.IOException;
+          import java.util.Random;
+
+          public class MainActivity extends AppCompatActivity {
+              private static final int ROWS = 6;
+              private static final int COLS = 7;
+              private int[][] board = new int[ROWS][COLS];
+              private int currentPlayer = 1;
+              private boolean isGameOver = false;
+              private int gameMode = 0;
+              private int aiDifficulty = 1;
+
+              private TextView statusText;
+              private GridLayout gridLayout;
+              private LocalWebServer webServer;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  LinearLayout rootLayout = new LinearLayout(this);
+                  rootLayout.setOrientation(LinearLayout.VERTICAL);
+                  rootLayout.setBackgroundColor(Color.parseColor("#0F172A"));
+                  rootLayout.setGravity(Gravity.CENTER_HORIZONTAL);
+                  rootLayout.setPadding(32, 32, 32, 32);
+
+                  TextView title = new TextView(this);
+                  title.setText("Connect 4 Decentralized P2P");
+                  title.setTextColor(Color.parseColor("#38BDF8"));
+                  title.setTextSize(22);
+                  title.setGravity(Gravity.CENTER);
+                  title.setPadding(0, 20, 0, 20);
+                  rootLayout.addView(title);
+
+                  statusText = new TextView(this);
+                  statusText.setText("Select Mode to Start");
+                  statusText.setTextColor(Color.WHITE);
+                  statusText.setTextSize(16);
+                  statusText.setGravity(Gravity.CENTER);
+                  statusText.setPadding(0, 10, 0, 20);
+                  rootLayout.addView(statusText);
+
+                  LinearLayout btnRow1 = new LinearLayout(this);
+                  btnRow1.setOrientation(LinearLayout.HORIZONTAL);
+                  btnRow1.setGravity(Gravity.CENTER);
+
+                  Button btnPvP = new Button(this);
+                  btnPvP.setText("Pass & Play");
+                  btnPvP.setOnClickListener(v -> startPassAndPlay());
+                  btnRow1.addView(btnPvP);
+
+                  Button btnAI = new Button(this);
+                  btnAI.setText("vs AI (Normal)");
+                  btnAI.setOnClickListener(v -> startVsAI(2));
+                  btnRow1.addView(btnAI);
+                  rootLayout.addView(btnRow1);
+
+                  Button btnHost = new Button(this);
+                  btnHost.setText("Host P2P Intranet Node (PC/iOS)");
+                  btnHost.setOnClickListener(v -> startIntranetHost());
+                  rootLayout.addView(btnHost);
+
+                  gridLayout = new GridLayout(this);
+                  gridLayout.setRowCount(ROWS);
+                  gridLayout.setColumnCount(COLS);
+                  gridLayout.setBackgroundColor(Color.parseColor("#1E3A8A"));
+                  gridLayout.setPadding(12, 12, 12, 12);
+
+                  LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(
+                          ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                  gridParams.setMargins(0, 30, 0, 30);
+                  gridLayout.setLayoutParams(gridParams);
+
+                  createBoardUI();
+                  rootLayout.addView(gridLayout);
+
+                  Button btnReset = new Button(this);
+                  btnReset.setText("Reset Board");
+                  btnReset.setOnClickListener(v -> resetBoard());
+                  rootLayout.addView(btnReset);
+
+                  setContentView(rootLayout);
+                  startWebServer();
+              }
+
+              private void createBoardUI() {
+                  gridLayout.removeAllViews();
+                  for (int r = 0; r < ROWS; r++) {
+                      for (int c = 0; c < COLS; c++) {
+                          final int col = c;
+                          TextView cell = new TextView(this);
+                          cell.setGravity(Gravity.CENTER);
+                          cell.setTextSize(24);
+
+                          GridLayout.LayoutParams params = new GridLayout.LayoutParams();
+                          params.width = 110;
+                          params.height = 110;
+                          params.setMargins(6, 6, 6, 6);
+                          cell.setLayoutParams(params);
+                          cell.setOnClickListener(v -> handlePlayerMove(col));
+
+                          updateCellUI(cell, 0);
+                          gridLayout.addView(cell);
+                      }
+                  }
+              }
+
+              private void updateCellUI(TextView cell, int player) {
+                  if (player == 1) {
+                      cell.setText("🟡");
+                  } else if (player == 2) {
+                      cell.setText("🔴");
+                  } else {
+                      cell.setText("⚪");
+                  }
+              }
+
+              private void startPassAndPlay() {
+                  gameMode = 0;
+                  resetBoard();
+                  Toast.makeText(this, "Pass & Play Mode Started", Toast.LENGTH_SHORT).show();
+              }
+
+              private void startVsAI(int diff) {
+                  gameMode = 1;
+                  aiDifficulty = diff;
+                  resetBoard();
+                  Toast.makeText(this, "vs AI Mode Started (Level " + diff + ")", Toast.LENGTH_SHORT).show();
+              }
+
+              private void startIntranetHost() {
+                  gameMode = 2;
+                  statusText.setText("Node Host Active! PC/iOS open http://<IP>:8080");
+                  Toast.makeText(this, "Embedded P2P Server Running on Port 8080", Toast.LENGTH_LONG).show();
+              }
+
+              private void handlePlayerMove(int col) {
+                  if (isGameOver) return;
+                  boolean moved = dropDisc(col, currentPlayer);
+                  if (!moved) return;
+
+                  if (checkWin(currentPlayer)) {
+                      statusText.setText("Player " + (currentPlayer == 1 ? "Yellow 🟡" : "Red 🔴") + " Wins!");
+                      isGameOver = true;
+                      refreshBoardUI();
+                      return;
+                  }
+
+                  currentPlayer = (currentPlayer == 1) ? 2 : 1;
+                  statusText.setText("Turn: Player " + (currentPlayer == 1 ? "Yellow 🟡" : "Red 🔴"));
+                  refreshBoardUI();
+
+                  if (gameMode == 1 && currentPlayer == 2 && !isGameOver) {
+                      statusText.setText("AI Thinking...");
+                      gridLayout.postDelayed(this::makeAIMove, 500);
+                  }
+              }
+
+              private boolean dropDisc(int col, int player) {
+                  for (int r = ROWS - 1; r >= 0; r--) {
+                      if (board[r][col] == 0) {
+                          board[r][col] = player;
+                          return true;
+                      }
+                  }
+                  return false;
+              }
+
+              private void makeAIMove() {
+                  if (isGameOver) return;
+                  int bestCol = getBestAIColumn();
+                  if (bestCol != -1) {
+                      dropDisc(bestCol, 2);
+                      if (checkWin(2)) {
+                          statusText.setText("AI (Red 🔴) Wins!");
+                          isGameOver = true;
+                      } else {
+                          currentPlayer = 1;
+                          statusText.setText("Turn: Player Yellow 🟡");
+                      }
+                      refreshBoardUI();
+                  }
+              }
+
+              private int getBestAIColumn() {
+                  if (aiDifficulty == 1) {
+                      Random rand = new Random();
+                      for (int i = 0; i < 50; i++) {
+                          int c = rand.nextInt(COLS);
+                          if (board[0][c] == 0) return c;
+                      }
+                  }
+                  for (int c = 0; c < COLS; c++) {
+                      if (board[0][c] == 0) {
+                          if (simulateWin(c, 2)) return c;
+                          if (simulateWin(c, 1)) return c;
+                      }
+                  }
+                  int[] preference = {3, 2, 4, 1, 5, 0, 6};
+                  for (int c : preference) {
+                      if (board[0][c] == 0) return c;
+                  }
+                  return 0;
+              }
+
+              private boolean simulateWin(int col, int player) {
+                  int targetRow = -1;
+                  for (int r = ROWS - 1; r >= 0; r--) {
+                      if (board[r][col] == 0) {
+                          targetRow = r;
+                          break;
+                      }
+                  }
+                  if (targetRow == -1) return false;
+                  board[targetRow][col] = player;
+                  boolean won = checkWin(player);
+                  board[targetRow][col] = 0;
+                  return won;
+              }
+
+              private boolean checkWin(int player) {
+                  for (int r = 0; r < ROWS; r++) {
+                      for (int c = 0; c < COLS; c++) {
+                          if (board[r][c] == player) {
+                              if (c + 3 < COLS && board[r][c+1] == player && board[r][c+2] == player && board[r][c+3] == player) return true;
+                              if (r + 3 < ROWS && board[r+1][c] == player && board[r+2][c] == player && board[r+3][c] == player) return true;
+                              if (r + 3 < ROWS && c + 3 < COLS && board[r+1][c+1] == player && board[r+2][c+2] == player && board[r+3][c+3] == player) return true;
+                              if (r + 3 < ROWS && c - 3 >= 0 && board[r+1][c-1] == player && board[r+2][c-2] == player && board[r+3][c-3] == player) return true;
+                          }
+                      }
+                  }
+                  return false;
+              }
+
+              private void refreshBoardUI() {
+                  int index = 0;
+                  for (int r = 0; r < ROWS; r++) {
+                      for (int c = 0; c < COLS; c++) {
+                          TextView cell = (TextView) gridLayout.getChildAt(index++);
+                          updateCellUI(cell, board[r][c]);
+                      }
+                  }
+              }
+
+              private void resetBoard() {
+                  for (int r = 0; r < ROWS; r++) {
+                      for (int c = 0; c < COLS; c++) {
+                          board[r][c] = 0;
+                      }
+                  }
+                  isGameOver = false;
+                  currentPlayer = 1;
+                  statusText.setText("Turn: Player Yellow 🟡");
+                  refreshBoardUI();
+              }
+
+              private void startWebServer() {
+                  try {
+                      webServer = new LocalWebServer(8080);
+                      webServer.start();
+                  } catch (IOException e) {
+                      e.printStackTrace();
+                  }
+              }
+
+              @Override
+              protected void onDestroy() {
+                  super.onDestroy();
+                  if (webServer != null) {
+                      webServer.stop();
+                  }
+              }
+
+              private class LocalWebServer extends NanoHTTPD {
+                  public LocalWebServer(int port) {
+                      super(port);
+                  }
+
+                  @Override
+                  public Response serve(IHTTPSession session) {
+                      try {
+                          String html = new String(getAssets().open("index.html").readAllBytes());
+                          return newFixedLengthResponse(Response.Status.OK, "text/html", html);
+                      } catch (IOException e) {
+                          return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "404 Not Found");
+                      }
+                  }
+              }
+          }
+          EOF
+
+      - name: Set up Gradle Wrapper
+        run: gradle wrapper --gradle-version 8.4
+
+      - name: Build APK with Gradle
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
