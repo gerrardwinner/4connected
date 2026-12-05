@@ -1,338 +1,379 @@
-name: Build Connect-4 P2P Node APK
+name: Build Connect-4 P2P Node 2.2 (Single File)
 
 on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
   workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 40
     steps:
-      - name: Checkout Repository
+      - name: Checkout workflow
         uses: actions/checkout@v4
+
+      - name: Generate Android project from embedded source
+        shell: bash
+        run: |
+          python3 - <<'PYGEN'
+          import base64, io, tarfile
+          source = """
+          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
+          T7+n39Pv6ff0e/o9/f4efv8ft6+UBQBAAQA=
+          """
+          data = base64.b64decode(source)
+          with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+              archive.extractall(".", filter="data")
+          print("Generated Connect 4 P2P Node 2.2 source")
+          PYGEN
+
+      - name: Validate project and browser JavaScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s settings.gradle
+          test -s app/build.gradle
+          test -s app/src/main/AndroidManifest.xml
+          test -s app/src/main/java/com/connect4/p2p/node/MainActivity.java
+          test -s app/src/main/assets/index.html
+          test -s app/src/main/assets/manifest.webmanifest
+          test -s app/src/main/assets/sw.js
+          grep -q "versionName '2.2'" app/build.gradle
+          grep -q 'RTCPeerConnection' app/src/main/assets/index.html
+          grep -q 'NsdManager' app/src/main/java/com/connect4/p2p/node/MainActivity.java
+          grep -q 'BarcodeFormat.QR_CODE' app/src/main/java/com/connect4/p2p/node/MainActivity.java
+          python3 - <<'PY'
+          import re
+          html = open('app/src/main/assets/index.html', encoding='utf-8').read()
+          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          assert scripts, 'No browser script found'
+          open('/tmp/connect4-client.js','w',encoding='utf-8').write(scripts[-1])
+          PY
+          node --check /tmp/connect4-client.js
+          node --check app/src/main/assets/sw.js
+          python3 -m json.tool app/src/main/assets/manifest.webmanifest >/dev/null
+          grep -q 'api/release' app/src/main/java/com/connect4/p2p/node/MainActivity.java
+          grep -q 'remoteActive' app/src/main/java/com/connect4/p2p/node/MainActivity.java
+          grep -q 'lastSeen' app/src/main/assets/index.html
+          grep -q 'rtcCanPlayLocal' app/src/main/assets/index.html
+          grep -q 'canStartNextRound' app/src/main/assets/index.html
+          grep -q 'takeoverDone' app/src/main/assets/index.html
+          python3 - <<'PYTEST'
+          from pathlib import Path
+          source = Path('/tmp/connect4-client.js').read_text(encoding='utf-8')
+          core = source.split('function chooseAI()')[0]
+          tests = r"""
+          const assert = require('node:assert/strict');
+          let b = empty();
+          for (let c=0;c<4;c++) b[5][c]=1;
+          assert.equal(won(b,1),true,'horizontal win');
+          b = empty(); for (let r=2;r<6;r++) b[r][4]=2;
+          assert.equal(won(b,2),true,'vertical win');
+          b = empty(); b[5][0]=1; b[4][1]=1; b[3][2]=1; b[2][3]=1;
+          assert.equal(won(b,1),true,'diagonal win');
+          b = empty(); for(let r=0;r<6;r++) b[r][0]=2;
+          assert.equal(drop(b,0,1),-1,'full column rejected');
+          assert.equal(drop(empty(),-1,1),-1,'invalid column rejected');
+          assert.equal(rtcCanPlayLocal('host',1,true),true,'RTC host may play Yellow turn');
+          assert.equal(rtcCanPlayLocal('host',2,true),false,'RTC host cannot play Red turn');
+          assert.equal(rtcCanPlayLocal('join',2,true),true,'RTC joiner may submit Red turn');
+          assert.equal(rtcCanPlayLocal('join',1,true),false,'RTC joiner cannot play Yellow turn');
+          assert.equal(rtcCanPlayLocal('host',1,false),false,'RTC disconnected player cannot move');
+          assert.equal(canStartNextRound(1,1,[1,0]),true,'round 2 is available');
+          assert.equal(canStartNextRound(1,3,[1,1]),false,'round 4 is blocked');
+          assert.equal(canStartNextRound(1,2,[2,0]),false,'match ends at two wins');
+          assert.equal(matchComplete(1,3,[1,1]),true,'third completed round ends match');
+          assert.equal(matchComplete(1,2,[2,0]),true,'two wins ends match');
+          console.log('Connect Four rule and regression tests passed');
+          """
+          Path('/tmp/connect4-rules-test.js').write_text(core + tests, encoding='utf-8')
+          PYTEST
+          node /tmp/connect4-rules-test.js
+          echo "Source, PWA, JavaScript, game-rule, and 2.2 regression validation passed"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
+          cache: gradle
 
-      - name: Setup Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Generate Android Project Files
-        run: |
-          echo "Creating directories..."
-          mkdir -p app/src/main/java/com/connect4/p2p/node
-          mkdir -p app/src/main/assets
-          mkdir -p app/src/main/res/values
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
 
-          echo "Writing AndroidManifest.xml..."
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-              package="com.connect4.p2p.node">
+      - name: Set up Gradle 8.4
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.4'
 
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+      - name: Build debug APK
+        run: gradle --no-daemon --stacktrace clean assembleDebug
 
-              <application
-                  android:allowBackup="true"
-                  android:icon="@mipmap/ic_launcher"
-                  android:label="Connect4 P2P"
-                  android:theme="@style/Theme.AppCompat.Light.NoActionBar">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:screenOrientation="portrait">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk Connect4-P2P-Node-2.2.apk
 
-          echo "Writing build.gradle (app)..."
-          cat << 'EOF' > app/build.gradle
-          plugins {
-              id 'com.android.application'
-          }
-          android {
-              namespace 'com.connect4.p2p.node'
-              compileSdk 34
-              defaultConfig {
-                  applicationId "com.connect4.p2p.node"
-                  minSdk 24
-                  targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
-              }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
-          }
-          dependencies {
-              implementation 'androidx.appcompat:appcompat:1.6.1'
-              implementation 'com.google.android.material:material:1.9.0'
-              implementation 'org.nanohttpd:nanohttpd:2.3.1'
-          }
-          EOF
-
-          echo "Writing root build.gradle..."
-          cat << 'EOF' > build.gradle
-          plugins {
-              id 'com.android.application' version '8.2.0' apply false
-          }
-          EOF
-
-          echo "Writing settings.gradle..."
-          cat << 'EOF' > settings.gradle
-          pluginManagement {
-              repositories { google(); mavenCentral(); gradlePluginPortal() }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories { google(); mavenCentral() }
-          }
-          rootProject.name = "Connect4P2P"
-          include ':app'
-          EOF
-
-          echo "Writing gradle.properties..."
-          cat << 'EOF' > gradle.properties
-          android.useAndroidX=true
-          android.enableJetifier=true
-          org.gradle.jvmargs=-Xmx2048m
-          EOF
-
-          echo "Writing strings.xml..."
-          cat << 'EOF' > app/src/main/res/values/strings.xml
-          <resources>
-              <string name="app_name">Connect4 P2P</string>
-          </resources>
-          EOF
-
-          echo "Writing index.html..."
-          cat << 'EOF' > app/src/main/assets/index.html
-          <!DOCTYPE html>
-          <html lang="en">
-          <head><meta charset="UTF-8"><title>Connect 4 P2P</title></head>
-          <body style="background:#0f172a;color:#fff;text-align:center;font-family:sans-serif;padding:20px;">
-          <h2>Connect 4 Intranet P2P Web Client</h2>
-          <p>Connected to Android P2P Node Host successfully!</p>
-          </body>
-          </html>
-          EOF
-
-          echo "Writing MainActivity.java..."
-          cat << 'EOF' > app/src/main/java/com/connect4/p2p/node/MainActivity.java
-          package com.connect4.p2p.node;
-
-          import android.graphics.Color;
-          import android.os.Bundle;
-          import android.view.Gravity;
-          import android.view.ViewGroup;
-          import android.widget.Button;
-          import android.widget.GridLayout;
-          import android.widget.LinearLayout;
-          import android.widget.TextView;
-          import android.widget.Toast;
-          import androidx.appcompat.app.AppCompatActivity;
-          import fi.iki.elonen.NanoHTTPD;
-          import java.io.IOException;
-          import java.util.Random;
-
-          public class MainActivity extends AppCompatActivity {
-              private static final int ROWS = 6, COLS = 7;
-              private int[][] board = new int[ROWS][COLS];
-              private int currentPlayer = 1, gameMode = 0, aiDifficulty = 1;
-              private boolean isGameOver = false;
-              private TextView statusText;
-              private GridLayout gridLayout;
-              private LocalWebServer webServer;
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  LinearLayout root = new LinearLayout(this);
-                  root.setOrientation(LinearLayout.VERTICAL);
-                  root.setBackgroundColor(Color.parseColor("#0F172A"));
-                  root.setGravity(Gravity.CENTER_HORIZONTAL);
-                  root.setPadding(32, 32, 32, 32);
-
-                  TextView title = new TextView(this);
-                  title.setText("Connect 4 P2P Node");
-                  title.setTextColor(Color.parseColor("#38BDF8"));
-                  title.setTextSize(22);
-                  title.setGravity(Gravity.CENTER);
-                  root.addView(title);
-
-                  statusText = new TextView(this);
-                  statusText.setText("Select Mode to Start");
-                  statusText.setTextColor(Color.WHITE);
-                  statusText.setTextSize(16);
-                  statusText.setGravity(Gravity.CENTER);
-                  root.addView(statusText);
-
-                  Button btnPvP = new Button(this);
-                  btnPvP.setText("Pass & Play");
-                  btnPvP.setOnClickListener(v -> startPassAndPlay());
-                  root.addView(btnPvP);
-
-                  Button btnAI = new Button(this);
-                  btnAI.setText("vs AI (Normal)");
-                  btnAI.setOnClickListener(v -> startVsAI(2));
-                  root.addView(btnAI);
-
-                  Button btnHost = new Button(this);
-                  btnHost.setText("Host P2P Server (Port 8080)");
-                  btnHost.setOnClickListener(v -> startIntranetHost());
-                  root.addView(btnHost);
-
-                  gridLayout = new GridLayout(this);
-                  gridLayout.setRowCount(ROWS);
-                  gridLayout.setColumnCount(COLS);
-                  gridLayout.setBackgroundColor(Color.parseColor("#1E3A8A"));
-                  createBoardUI();
-                  root.addView(gridLayout);
-
-                  setContentView(root);
-                  startWebServer();
-              }
-
-              private void createBoardUI() {
-                  gridLayout.removeAllViews();
-                  for (int r = 0; r < ROWS; r++) {
-                      for (int c = 0; c < COLS; c++) {
-                          final int col = c;
-                          TextView cell = new TextView(this);
-                          cell.setGravity(Gravity.CENTER);
-                          cell.setTextSize(24);
-                          GridLayout.LayoutParams p = new GridLayout.LayoutParams();
-                          p.width = 100; p.height = 100; p.setMargins(4,4,4,4);
-                          cell.setLayoutParams(p);
-                          cell.setOnClickListener(v -> handleMove(col));
-                          updateCell(cell, 0);
-                          gridLayout.addView(cell);
-                      }
-                  }
-              }
-
-              private void updateCell(TextView cell, int p) {
-                  cell.setText(p == 1 ? "🟡" : (p == 2 ? "🔴" : "⚪"));
-              }
-
-              private void startPassAndPlay() { gameMode = 0; resetBoard(); }
-              private void startVsAI(int d) { gameMode = 1; aiDifficulty = d; resetBoard(); }
-              private void startIntranetHost() {
-                  statusText.setText("Server Active on port 8080");
-                  Toast.makeText(this, "P2P Web Server Running!", Toast.LENGTH_SHORT).show();
-              }
-
-              private void handleMove(int col) {
-                  if (isGameOver) return;
-                  boolean moved = false;
-                  int targetRow = -1;
-                  for (int r = ROWS - 1; r >= 0; r--) {
-                      if (board[r][col] == 0) { board[r][col] = currentPlayer; targetRow = r; moved = true; break; }
-                  }
-                  if (!moved) return;
-
-                  if (checkWin(currentPlayer)) {
-                      statusText.setText("Player " + currentPlayer + " Wins!");
-                      isGameOver = true;
-                      refreshUI();
-                      return;
-                  }
-                  currentPlayer = (currentPlayer == 1) ? 2 : 1;
-                  statusText.setText("Turn: Player " + currentPlayer);
-                  refreshUI();
-
-                  if (gameMode == 1 && currentPlayer == 2 && !isGameOver) {
-                      gridLayout.postDelayed(this::makeAIMove, 400);
-                  }
-              }
-
-              private void makeAIMove() {
-                  if (isGameOver) return;
-                  Random rand = new Random();
-                  for(int i=0; i<50; i++) {
-                      int c = rand.nextInt(COLS);
-                      if (board[0][c] == 0) {
-                          for (int r = ROWS - 1; r >= 0; r--) {
-                              if (board[r][c] == 0) { board[r][c] = 2; break; }
-                          }
-                          if (checkWin(2)) { statusText.setText("AI Wins!"); isGameOver = true; }
-                          else { currentPlayer = 1; statusText.setText("Turn: Player 1"); }
-                          refreshUI();
-                          return;
-                      }
-                  }
-              }
-
-              private boolean checkWin(int p) {
-                  for (int r = 0; r < ROWS; r++) {
-                      for (int c = 0; c < COLS; c++) {
-                          if (board[r][c] == p) {
-                              if (c + 3 < COLS && board[r][c+1] == p && board[r][c+2] == p && board[r][c+3] == p) return true;
-                              if (r + 3 < ROWS && board[r+1][c] == p && board[r+2][c] == p && board[r+3][c] == p) return true;
-                          }
-                      }
-                  }
-                  return false;
-              }
-
-              private void refreshUI() {
-                  int idx = 0;
-                  for (int r = 0; r < ROWS; r++) {
-                      for (int c = 0; c < COLS; c++) {
-                          updateCell((TextView) gridLayout.getChildAt(idx++), board[r][c]);
-                      }
-                  }
-              }
-
-              private void resetBoard() {
-                  for (int r = 0; r < ROWS; r++) for (int c = 0; c < COLS; c++) board[r][c] = 0;
-                  isGameOver = false; currentPlayer = 1;
-                  statusText.setText("Turn: Player 1");
-                  refreshUI();
-              }
-
-              private void startWebServer() {
-                  try { webServer = new LocalWebServer(8080); webServer.start(); } catch (IOException e) { e.printStackTrace(); }
-              }
-
-              @Override
-              protected void onDestroy() { super.onDestroy(); if (webServer != null) webServer.stop(); }
-
-              private class LocalWebServer extends NanoHTTPD {
-                  public LocalWebServer(int p) { super(p); }
-                  @Override
-                  public Response serve(IHTTPSession s) {
-                      try {
-                          String html = new String(getAssets().open("index.html").readAllBytes());
-                          return newFixedLengthResponse(Response.Status.OK, "text/html", html);
-                      } catch (IOException e) {
-                          return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Not Found");
-                      }
-                  }
-              }
-          }
-          EOF
-
-      - name: Build with Gradle
-        run: ./gradlew assembleDebug --no-daemon
-
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Connect4-P2P-Node-2.2-APK
+          path: Connect4-P2P-Node-2.2.apk
+          if-no-files-found: error
+
+      - name: Upload HTTPS PWA assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: Connect4-PWA-HTTPS-Assets-2.2
+          path: app/src/main/assets/
+          if-no-files-found: error
