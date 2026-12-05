@@ -19,9 +19,8 @@ jobs:
       - name: Generate Android project from embedded source
         shell: bash
         run: |
-          python3 - <<'PYGEN'
-          import base64, io, tarfile
-          source = """
+          set -euo pipefail
+          SOURCE_B64='
           H4sIAAAAAAAC/+y9B1xTV/s4DmodiNrWt62rckEliYSQwUwIiIiKAxCwaC3iJbmBSJa5CUOIaG3d21q1zmq1rlZb90AcraOuqrUu
           FLdWRRwoKut/xr3JDYLtO779fn//Vz6f1txzz3jOc559znmuyE/k1y2OzO5NkWrK7PI/8ifGf/X9KxbL/B2/YblELJVIXYhsl7/h
           z0pbSDMY3uW/808aTOgtWj2llASFBPqHyIJDgkVBIVJJsCTAzeXN3//v/+KjInr0jxLp1f+DY0CmDvT3r4f/JVJpUICLJEAmDhAH
@@ -1170,4 +1169,5 @@ jobs:
           E1UASo3+FFzMxYjMqxqDxLwsUulKF0bbiIh3qioqGM/o8Jip91JgdA/0GEKJSWOwWQ4YjMmfRExPnaO7cm/fdOYUPDrcg+IIpdzW
           CFyDQ5iwS2BNkxFOyVbhZ1ZoFoBHM6dC42f0kmojB0Cr5NeKGQ14KQJW0c3gFDXWUnrUyZ76mP+E5OLTHgdEhzpFuJJ9TblDlUlK
           wDxF3+N3I+ieSRytl3cssYoWWfWuSG6ioW/kzJFKWWnKAo0GKxjABGJhBsSmC4ngMAnkAytbi25N0pY128FKzRxUAxVZ0cqYStJH
-          xKSAdM0+gOyK5InPrXIqGtlwIQ+izswUI7kV08visV3hkGz+HdJbwrlp2GG9M3inoQCqR72l1WqxutJhZwxHo7AJp
+          xKSAdM0+gOyK5InPrXIqGtlwIQ+izswUI7kV08visV3hkGz+HdJbwrlp2GG9M3inoQCqR72l1WqxutJhZwxHo7AJp4QT75Ti+BjU
+          QXsebCuGNDyMxpTFa
